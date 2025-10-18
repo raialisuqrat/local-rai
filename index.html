@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AS LAHORE Hospital Management System</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background: #f3f3f3;
+    margin: 0;
+    padding: 0;
+  }
+  header {
+    background: #b30000;
+    color: white;
+    padding: 10px;
+    text-align: center;
+  }
+  .container {
+    max-width: 900px;
+    margin: 30px auto;
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 0 10px rgba(0,0,0,0.1);
+  }
+  button {
+    background: #b30000;
+    color: white;
+    border: none;
+    padding: 8px 15px;
+    margin: 5px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  button:hover { background: #d32f2f; }
+  input, select {
+    width: 100%;
+    padding: 8px;
+    margin: 5px 0;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+  }
+  th, td {
+    border: 1px solid #ddd;
+    padding: 8px;
+    text-align: left;
+  }
+  th { background: #f2f2f2; }
+  #loginPage, #dashboard, #billingPage { display: none; }
+  .invoice-box {
+    border: 2px solid #b30000;
+    padding: 20px;
+    margin: 20px;
+    background: #fafafa;
+  }
+  .logo {
+    color: #b30000;
+    font-size: 22px;
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+<header>
+  🏥 AS LAHORE Hospital Management System
+</header>
+
+<div class="container" id="loginPage">
+  <h2>Sign In</h2>
+  <input type="text" id="username" placeholder="Username" required>
+  <input type="password" id="password" placeholder="Password" required>
+  <select id="role">
+    <option value="admin">Admin</option>
+    <option value="staff">Staff</option>
+  </select>
+  <button onclick="login()">Login</button>
+</div>
+
+<div class="container" id="dashboard">
+  <h2>Dashboard</h2>
+  <p id="welcome"></p>
+  <div id="adminControls">
+    <h3>Register Patient</h3>
+    <input id="pname" placeholder="Patient Name">
+    <input id="page" placeholder="Age">
+    <input id="pgender" placeholder="Gender">
+    <input id="pdiagnosis" placeholder="Diagnosis">
+    <button onclick="addPatient()">Add Patient</button>
+    <table id="patientTable">
+      <thead><tr><th>Name</th><th>Age</th><th>Gender</th><th>Diagnosis</th><th>Action</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <h3>Billing</h3>
+  <select id="billingPatient"></select>
+  <input id="treatment" placeholder="Treatment">
+  <input id="amount" placeholder="Amount">
+  <button onclick="generateInvoice()">Generate Invoice</button>
+  <button onclick="logout()">Logout</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+  const { jsPDF } = window.jspdf;
+
+  function loadPatients() {
+    const patients = JSON.parse(localStorage.getItem('patients') || '[]');
+    const tableBody = document.querySelector('#patientTable tbody');
+    const billingSelect = document.getElementById('billingPatient');
+    tableBody.innerHTML = '';
+    billingSelect.innerHTML = '<option value="">Select Patient</option>';
+    patients.forEach((p, i) => {
+      const row = `<tr>
+        <td>${p.name}</td><td>${p.age}</td><td>${p.gender}</td><td>${p.diagnosis}</td>
+        <td><button onclick="deletePatient(${i})">Delete</button></td>
+      </tr>`;
+      tableBody.insertAdjacentHTML('beforeend', row);
+      billingSelect.insertAdjacentHTML('beforeend', `<option value="${p.name}">${p.name}</option>`);
+    });
+  }
+
+  function login() {
+    const user = document.getElementById('username').value;
+    const pass = document.getElementById('password').value;
+    const role = document.getElementById('role').value;
+
+    if ((role === 'admin' && pass === 'admin123') || (role === 'staff' && pass === 'staff123')) {
+      localStorage.setItem('loggedIn', role);
+      document.getElementById('loginPage').style.display = 'none';
+      document.getElementById('dashboard').style.display = 'block';
+      document.getElementById('welcome').innerText = `Welcome, ${user} (${role})`;
+      loadPatients();
+      if (role !== 'admin') document.getElementById('adminControls').style.display = 'none';
+    } else {
+      alert('Invalid credentials!');
+    }
+  }
+
+  function logout() {
+    localStorage.removeItem('loggedIn');
+    document.getElementById('loginPage').style.display = 'block';
+    document.getElementById('dashboard').style.display = 'none';
+  }
+
+  function addPatient() {
+    const name = document.getElementById('pname').value.trim();
+    const age = document.getElementById('page').value.trim();
+    const gender = document.getElementById('pgender').value.trim();
+    const diagnosis = document.getElementById('pdiagnosis').value.trim();
+
+    if (!name || !age) return alert('Fill all fields');
+    const patients = JSON.parse(localStorage.getItem('patients') || '[]');
+    patients.push({ name, age, gender, diagnosis });
+    localStorage.setItem('patients', JSON.stringify(patients));
+    loadPatients();
+    document.getElementById('pname').value = '';
+    document.getElementById('page').value = '';
+    document.getElementById('pgender').value = '';
+    document.getElementById('pdiagnosis').value = '';
+  }
+
+  function deletePatient(i) {
+    const patients = JSON.parse(localStorage.getItem('patients') || '[]');
+    patients.splice(i, 1);
+    localStorage.setItem('patients', JSON.stringify(patients));
+    loadPatients();
+  }
+
+  function generateInvoice() {
+    const name = document.getElementById('billingPatient').value;
+    const treatment = document.getElementById('treatment').value;
+    const amount = document.getElementById('amount').value;
+    if (!name || !treatment || !amount) return alert('Please fill all invoice fields');
+
+    const year = new Date().getFullYear();
+    const invoiceData = { name, treatment, amount, date: new Date().toLocaleDateString() };
+    const invoices = JSON.parse(localStorage.getItem('invoices') || '[]');
+    invoices.push(invoiceData);
+    localStorage.setItem('invoices', JSON.stringify(invoices));
+
+    const doc = new jsPDF();
+    doc.setFontSize(16);
+    doc.setTextColor(179, 0, 0);
+    doc.text("🏥 AS LAHORE Hospital", 20, 20);
+    doc.setFontSize(10);
+    doc.text("Main Road, Lahore | Phone: 0300-0000000", 20, 28);
+    doc.setTextColor(0, 0, 0);
+    doc.line(20, 30, 190, 30);
+    doc.text(`Invoice for: ${name}`, 20, 40);
+    doc.text(`Treatment: ${treatment}`, 20, 50);
+    doc.text(`Amount: Rs ${amount}`, 20, 60);
+    doc.text(`Date: ${invoiceData.date}`, 20, 70);
+    doc.text("Authorized by: ASTEAM", 20, 100);
+    doc.save(`Invoice_${name}_${year}.pdf`);
+
+    alert(`Invoice for ${name} saved and downloaded.`);
+  }
+
+  window.onload = () => {
+    const loggedIn = localStorage.getItem('loggedIn');
+    if (loggedIn) {
+      document.getElementById('loginPage').style.display = 'none';
+      document.getElementById('dashboard').style.display = 'block';
+      if (loggedIn !== 'admin') document.getElementById('adminControls').style.display = 'none';
+      loadPatients();
+    } else {
+      document.getElementById('loginPage').style.display = 'block';
+    }
+  }
+</script>
+</body>
+</html>
